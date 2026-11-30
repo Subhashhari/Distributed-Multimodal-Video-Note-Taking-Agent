@@ -1,4 +1,4 @@
-"""RabbitMQ topology, message envelope and a small broker client (PLAN.md §6).
+"""RabbitMQ topology, message envelope and a small broker client (docs/PLAN.md §6).
 
 Topology
   jobs.work   (direct)  ──stage key──▶  stage.<stage>        quorum, x-delivery-limit, DLX=jobs.dlx

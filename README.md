@@ -19,11 +19,25 @@ Chrome extension ──HTTP──▶ API Gateway ──▶ RabbitMQ ──▶ Wo
 | Worker pool | `worker` × 2+ | Transcribe → Summarize → Extract frames → Publish |
 | State / coordination | `postgres`, `redis` | Job state machine and audit log; shared rate limiter |
 
+**Documentation** (all in [docs/](docs/)):
+
+| Document | What it covers |
+|---|---|
+| [OVERVIEW.md](docs/OVERVIEW.md) | The problem, architecture, job flow, failure handling and design decisions. **Read first** |
+| [PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) | One-page summary: problem, what was built, technologies, resume bullets |
+| [TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md) | File-by-file technical walkthrough of the code |
+| [DEMO.md](docs/DEMO.md) | Demo-day guide: every grader scenario, what you'll see, and why |
+| [DEMO_COMMANDS.md](docs/DEMO_COMMANDS.md) | Every demo command in order, one line each |
+| [FAILURE_DEMO.md](docs/FAILURE_DEMO.md) | One-page cheat sheet for the four failure modes |
+| [PLAN.md](docs/PLAN.md) | The original full design (cited as "PLAN.md §N" in code comments) |
+| [Project_Report.pdf](docs/Project_Report.pdf) | Project report, with screenshots in [docs/screenshots/](docs/screenshots/) |
+| [cloud_Note Taking agent.pdf](docs/cloud_Note%20Taking%20agent.pdf) | The assignment specification |
+
 ---
 
 ## 1. Quick start (5 minutes, no API keys)
 
-Prerequisites: **Docker Desktop** (Compose v2), **Chrome**, Python 3.10+ (only for the demo script).
+Prerequisites: **Docker Desktop** (Compose v2), **Chrome**, Python 3.9+ (only for the demo script; macOS's built-in `python3` is fine).
 
 ```bash
 cp .env.example .env            # defaults work for stub mode
@@ -126,7 +140,7 @@ afterwards with `python scripts/demo.py faults clear`.
 |---|---|---|
 | **HTTP 429** from any API | `demo.py faults set llm_429=2` (or `notion_429`, `youtube_429`), then submit a video | Popup shows *"The AI service is busy, retrying in 10s (attempt 1 of 6)"*, then 30 s, then the job completes. It is never shown as an error |
 | **Worker crash** | `demo.py crash https://youtu.be/<id>` | Script waits for EXTRACTING_FRAMES and SIGKILLs that worker container. Another worker resumes within ~1 s (`REDELIVERED` event) and finishes. Exactly **one** Notion page. Restart with `docker compose up -d worker` |
-| **Graceful degradation** | `demo.py faults set frame_fail_rate=0.5` (1.0 = all frames) or Options → *force frame timestamps to fail* | `COMPLETED_WITH_WARNINGS` with a page containing the frames that succeeded (text-only if all failed), and the popup lists which timestamps were omitted |
+| **Graceful degradation** | `demo.py faults set frame_fail_rate=0.5` (1.0 = all frames), on a video with several frames | `COMPLETED_WITH_WARNINGS` with a page containing the frames that succeeded (text-only if all failed), and the popup lists which timestamps were omitted |
 | **Dead-letter queue** | Submit a private/removed video, or `demo.py submit <url> --unavailable` | Attempts 1/5 … 4/5 are retried with backoff; the 5th failure moves it to `DEAD_LETTERED`. The message sits in `jobs.dlq` (RabbitMQ UI); `demo.py dlq` lists it |
 
 Set `RETRY_PROFILE=demo` in `.env` for a 2 s / 4 s / 8 s backoff, which takes the DLQ demo to about 25 s.
@@ -183,7 +197,7 @@ Everything is documented inline in [.env.example](.env.example). The important o
   `docker compose exec ollama ollama pull <model>` and set `LLM_PROVIDER=ollama`, `LLM_MODEL=<model>`,
   `LLM_BASE_URL=http://ollama:11434`. Use a vision-capable model or set `VISION_VERIFY=false`.
 
-## 7. Design choices (details in [PLAN.md](PLAN.md))
+## 7. Design choices (details in [PLAN.md](docs/PLAN.md))
 
 - **RabbitMQ quorum queues:** an unacked message is redelivered as soon as a worker's connection drops.
   `x-delivery-limit` catches crash loops. TTL queues give backoff with no plugins.

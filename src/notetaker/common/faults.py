@@ -1,4 +1,4 @@
-"""Demo-only fault injection (PLAN.md §10.5). Disabled unless DEMO_FAULTS_ENABLED=true.
+"""Demo-only fault injection (docs/PLAN.md §10.5). Disabled unless DEMO_FAULTS_ENABLED=true.
 
 Faults live in the Redis hash "faults" so they can be toggled at runtime via POST /admin/faults
 and are shared by every worker. Counter faults fire N times, then stop.

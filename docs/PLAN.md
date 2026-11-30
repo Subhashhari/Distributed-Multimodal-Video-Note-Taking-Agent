@@ -1122,7 +1122,7 @@ Option to save time: begin Notion uploads during the frames stage. We won't do t
 ```
 .
 ├── README.md                    # quickstart, base URL, default Notion destination, env vars, demo
-├── PLAN.md                      # this file
+├── docs/PLAN.md                 # this file (with the other docs)
 ├── .env.example
 ├── Makefile
 ├── docker-compose.yml

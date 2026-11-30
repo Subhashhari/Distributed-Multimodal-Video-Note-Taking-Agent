@@ -41,23 +41,19 @@ The extension uses its own OAuth token. `scripts/demo.py` submits jobs **directl
 token of its own. Without one it sends a fake token, and any job that reaches PUBLISHING fails with a Notion
 401 in real mode.
 
-1. Go to <https://app.notion.com/developers/connections> → **New connection** → **Authentication method: API
-   token**.
-2. Give it access to your **Video Notes** page: page `•••` → **Connections** → **+ Add connection**.
-3. Before running `demo.py`, set the token and the page ID in the terminal you will use.
+1. Get a token. The easiest is the extension's own: open the extension popup → right-click → **Inspect** →
+   **Console**, and run:
 
-   PowerShell:
-
-   ```powershell
-   $env:NOTION_TOKEN = "ntn_..."              # the connection's token
-   $env:NOTION_PARENT_ID = "<your Video Notes page id>"
+   ```js
+   chrome.storage.local.get("auth").then(r => console.log(r.auth.accessToken))
    ```
 
-   macOS:
-
-   ```bash
-   export NOTION_TOKEN=ntn_... NOTION_PARENT_ID=<page id>
-   ```
+   Alternatively, create one: <https://app.notion.com/developers/connections> → **New connection** →
+   **Authentication method: API token**, then give it access to your Video Notes page (page `•••` →
+   **Connections** → **+ Add connection**).
+2. Paste it into `NOTION_TOKEN=` in `.env`. `demo.py` reads it from there automatically, and the server never
+   uses it. A shell variable with the same name overrides it.
+3. Jobs go to `NOTION_DEFAULT_PARENT_ID` unless you also set `NOTION_PARENT_ID` in `.env`.
 
 ### 1.3 Pick and test your videos
 Choose **lecture-style videos with English captions and real slides or diagrams**, for example a 3Blue1Brown
@@ -99,7 +95,8 @@ the Whisper fallback adds about 2 minutes on an 18-minute video.
 |---|---|---|
 | YouTube | your main video | Take Notes button |
 | Extension popup | toolbar icon | progress |
-| Terminal | repo folder, with `NOTION_TOKEN` set | `demo.py` |
+| Terminal 1 | repo folder | `demo.py` commands |
+| **Terminal 2** | `python scripts/demo.py live` | The live cluster timeline: keep it visible the whole time |
 | RabbitMQ UI | <http://localhost:15672> (`notes` / `notes`) → **Queues** tab | queues, unacked messages, DLQ |
 | Grafana | <http://localhost:3000> → dashboard **Video Notes Pipeline** | 429s, queue depth, workers |
 | Notion | your **Video Notes** page | results |
@@ -228,7 +225,9 @@ python scripts/demo.py faults clear
 - The popup step turns amber: *"The AI service is busy, retrying in 2s (attempt 1 of 6)"*, then *"…(attempt 2
   of 6)"*. With `RETRY_PROFILE=prod` the waits would be 10 s and 30 s.
 - The job then **completes normally**, and is never shown as failed.
-- Grafana's **HTTP 429s from external APIs** and **Retries scheduled** panels show the spikes.
+- Grafana's **Retries scheduled** panel shows the retries. The **HTTP 429s from external APIs** panel stays at 0,
+  because it counts only real 429s returned by a provider, and these are injected before any request is sent.
+- `python scripts/demo.py events <job_id>` shows the `RATE_LIMITED` events.
 
 **Why:**
 - The fault makes the next N calls to that API raise a synthetic HTTP 429 at the same point a real one would
@@ -263,7 +262,13 @@ The script:
 Afterwards, restart the killed worker: `docker compose --profile obs up -d --scale worker=3`.
 
 **You will see:**
-- `SIGKILL worker <id> (container <name>)` printed, and that container shown as exited in `docker compose ps`.
+- In the **live view** (terminal 2), the whole story in order:
+  1. `worker-3 … EXTRACTING_FRAMES started`;
+  2. `worker-3 KILLED (SIGKILL, exit 137)`;
+  3. about a second later, `worker-1 … EXTRACTING_FRAMES TOOK OVER: message redelivered by RabbitMQ`;
+  4. then `PUBLISHING started` and `COMPLETED`.
+- `SIGKILL worker <id> (container <name>)` printed, and that container shown as exited in `docker compose ps`
+  and Docker Desktop.
 - In the RabbitMQ UI, the stage message flips from **Unacked** back to **Ready**, then is taken by another
   worker.
 - The job continues and completes: *"recovered and finished N s after the kill"*.
@@ -304,12 +309,14 @@ If every frame fails, it still publishes a text-only page.
 python scripts/demo.py faults set frame_fail_rate=0.5
 ```
 
-Click **Take Notes** on a short video. Then run it again with `frame_fail_rate=1.0` for the text-only case.
-Run `faults clear` afterwards.
+Click **Take Notes** on a video that produces **several frames**. "COMPUTER SCIENCE explained in 17 Minutes"
+(`CxGSnA-RTsA`) gives 6. With only 1 frame, a 50% rate is a coin toss between "nothing failed" and
+"text-only". Then run it again with `frame_fail_rate=1.0` for the text-only case. Run `faults clear`
+afterwards.
 
-You can also fail specific timestamps:
-- in the extension **Options** → *force frame timestamps to fail*; or
-- `python scripts/demo.py submit <url> --fail-frames 30,90 --watch`.
+`--fail-frames 30,90` and the extension's Options → *force frame timestamps to fail* only fail a frame the LLM
+placed at **exactly** that second. They are only useful once you know a video's frame timestamps (shown at the
+start of each Notion caption).
 
 **You will see:**
 - The popup finishes with a **warning** state and lists the omitted timestamps.
@@ -471,7 +478,7 @@ These are the "left to your design" choices the spec says you must justify.
 |---|---|
 | `health` shows `workers.alive: 0` | `docker compose logs worker --tail 50`. Usually a bad `.env` value; fix it and run `up -d` |
 | Popup says it can't reach the server | Gateway not running (`docker compose ps`), or the extension's Options page has the wrong gateway URL |
-| Job `FAILED` with a Notion 401 from `demo.py` | `NOTION_TOKEN` isn't set in that terminal (see 1.2) |
+| Job `FAILED` with a Notion 401 from `demo.py` | `NOTION_TOKEN` in `.env` is empty or wrong (see 1.2) |
 | "Notion page wasn't found" | Share the Video Notes page with the connection (page `•••` → Connections) |
 | Transcribing takes minutes | YouTube blocked captions and Whisper is running. This is expected; mention the fallback |
 | `LLM_DAILY_QUOTA` / quota 0 in `health` | The day's free quota is used up. Switch `LLM_API_KEY` to a key from **another Google Cloud project**, then `up -d` (the limiter counts per key) |

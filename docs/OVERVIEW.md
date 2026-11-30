@@ -2,7 +2,7 @@
 
 A one-read summary of what the assignment asks for, what we built, and how it holds up under failure.
 The assignment text is [cloud_Note Taking agent.pdf](cloud_Note%20Taking%20agent.pdf). For setup and the
-demo runbook see [README.md](README.md). For the full design see [PLAN.md](PLAN.md).
+demo runbook see [README.md](../README.md). For the full design see [PLAN.md](PLAN.md).
 
 ---
 
@@ -199,19 +199,19 @@ messages survive a RabbitMQ restart because the queues are durable quorum queues
 
 | Path | What's there |
 |---|---|
-| [src/notetaker/gateway/](src/notetaker/gateway/) | FastAPI app: job routes, `/healthz`, Notion OAuth code exchange, admin (DLQ, faults, events) |
-| [src/notetaker/common/](src/notetaker/common/) | Shared config, job states, error classes, DB models and repository (CAS transitions), RabbitMQ topology, encryption, fault injection |
-| [src/notetaker/worker/runner.py](src/notetaker/worker/runner.py) | The worker loop: pull, claim, run stage, commit, publish next, ack; retry, backoff and DLQ routing |
-| [src/notetaker/worker/ratelimit.py](src/notetaker/worker/ratelimit.py) | Redis Lua sliding-window limiter shared by all workers |
-| [src/notetaker/worker/stages/](src/notetaker/worker/stages/) | `real.py` (the four real stages) and `stub.py` (fake stages for keyless demos) |
-| [src/notetaker/worker/clients/](src/notetaker/worker/clients/) | YouTube (transcripts, Whisper fallback, stream URL), ffmpeg, Notion |
-| [src/notetaker/worker/llm/](src/notetaker/worker/llm/) | LLM providers, fallback model, JSON repair |
-| [src/notetaker/worker/pipeline/](src/notetaker/worker/pipeline/) | Prompts, transcript chunking, synthesis and merge (with timestamp repair), Notion block builder |
-| [extension/](extension/) | Content script (button), background (OAuth, submit, polling), popup, options |
-| [scripts/demo.py](scripts/demo.py) | One script for every demo: health, submit/watch, faults, crash, burst, DLQ (standard library only) |
-| [observability/](observability/) | Prometheus config and the Grafana "Video Notes Pipeline" dashboard |
-| [tests/](tests/) | 109 Python tests (unit, API contract, worker integration, real stages against fakes) and 7 extension tests |
-| [docker-compose.yml](docker-compose.yml), [services/](services/) | The stack and the gateway and worker Dockerfiles |
+| [src/notetaker/gateway/](../src/notetaker/gateway/) | FastAPI app: job routes, `/healthz`, Notion OAuth code exchange, admin (DLQ, faults, events) |
+| [src/notetaker/common/](../src/notetaker/common/) | Shared config, job states, error classes, DB models and repository (CAS transitions), RabbitMQ topology, encryption, fault injection |
+| [src/notetaker/worker/runner.py](../src/notetaker/worker/runner.py) | The worker loop: pull, claim, run stage, commit, publish next, ack; retry, backoff and DLQ routing |
+| [src/notetaker/worker/ratelimit.py](../src/notetaker/worker/ratelimit.py) | Redis Lua sliding-window limiter shared by all workers |
+| [src/notetaker/worker/stages/](../src/notetaker/worker/stages/) | `real.py` (the four real stages) and `stub.py` (fake stages for keyless demos) |
+| [src/notetaker/worker/clients/](../src/notetaker/worker/clients/) | YouTube (transcripts, Whisper fallback, stream URL), ffmpeg, Notion |
+| [src/notetaker/worker/llm/](../src/notetaker/worker/llm/) | LLM providers, fallback model, JSON repair |
+| [src/notetaker/worker/pipeline/](../src/notetaker/worker/pipeline/) | Prompts, transcript chunking, synthesis and merge (with timestamp repair), Notion block builder |
+| [extension/](../extension/) | Content script (button), background (OAuth, submit, polling), popup, options |
+| [scripts/demo.py](../scripts/demo.py) | One script for every demo: health, submit/watch, faults, crash, burst, DLQ (standard library only) |
+| [observability/](../observability/) | Prometheus config and the Grafana "Video Notes Pipeline" dashboard |
+| [tests/](../tests/) | 109 Python tests (unit, API contract, worker integration, real stages against fakes) and 7 extension tests |
+| [docker-compose.yml](../docker-compose.yml), [services/](../services/) | The stack and the gateway and worker Dockerfiles |
 
 ---
 
@@ -244,5 +244,5 @@ messages survive a RabbitMQ restart because the queues are durable quorum queues
    `RETRY_PROFILE=demo`.
 3. **A first `docker compose up` on a real Mac.**
 
-**How to run it:** [README.md](README.md) §1 (quick start, stub mode), §1.1 (macOS), §2 (real mode setup),
+**How to run it:** [README.md](../README.md) §1 (quick start, stub mode), §1.1 (macOS), §2 (real mode setup),
 §4 (failure-demo runbook).

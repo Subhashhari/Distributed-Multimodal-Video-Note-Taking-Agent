@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo helper for the grader scenarios. Standard library only, so it works with any Python 3.10+.
+"""Demo helper for the grader scenarios. Standard library only: works with any Python 3.9+ (incl. macOS python3).
 
   python scripts/demo.py health
   python scripts/demo.py submit https://youtu.be/VIDEO [--watch] [--fail-frames 30,90] [--unavailable]
@@ -9,9 +9,10 @@
   python scripts/demo.py crash URL           # submit, wait for EXTRACTING_FRAMES, SIGKILL that worker, watch
   python scripts/demo.py burst URL [URL ...] # submit many quickly, watch them drain
   python scripts/demo.py dlq
+  python scripts/demo.py live                # one readable timeline: which worker runs what, crashes, retries
 
-Environment: GATEWAY (default http://localhost:8080), NOTION_TOKEN (any 20+ chars in stub mode),
-ADMIN_TOKEN (read from .env if not set).
+Environment: GATEWAY (default http://localhost:8080). NOTION_TOKEN, NOTION_PARENT_ID and ADMIN_TOKEN are read
+from the shell, else from .env. NOTION_TOKEN must be real in real mode; any 20+ chars work in stub mode.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +45,11 @@ def env_file_value(key: str) -> str:
 
 
 ADMIN = os.environ.get("ADMIN_TOKEN") or env_file_value("ADMIN_TOKEN")
-NOTION_TOKEN = os.environ.get("NOTION_TOKEN", "ntn_demo_token_for_stub_mode_000000")
+# Real-mode jobs need a real Notion token: from the shell, else NOTION_TOKEN in .env (demo script only;
+# the server never reads it). The fallback is a dummy that only works in stub mode.
+NOTION_TOKEN = (os.environ.get("NOTION_TOKEN") or env_file_value("NOTION_TOKEN")
+                or "ntn_demo_token_for_stub_mode_000000")
+NOTION_PARENT_ID = os.environ.get("NOTION_PARENT_ID") or env_file_value("NOTION_PARENT_ID")
 
 
 def call(method: str, path: str, body: dict | None = None, admin: bool = False, headers: dict | None = None):
@@ -68,8 +74,8 @@ def call(method: str, path: str, body: dict | None = None, admin: bool = False, 
 
 def submit(url: str, debug: dict | None = None) -> str:
     body = {"youtube_url": url, "notion_token": NOTION_TOKEN}
-    if os.environ.get("NOTION_PARENT_ID"):
-        body["notion_parent_id"] = os.environ["NOTION_PARENT_ID"]
+    if NOTION_PARENT_ID:
+        body["notion_parent_id"] = NOTION_PARENT_ID
     if debug:
         body["debug"] = debug
     status, data = call("POST", "/jobs", body, headers={"Idempotency-Key": str(uuid.uuid4())})
@@ -122,15 +128,26 @@ def cmd_crash(url: str) -> None:
     time.sleep(2)
     wid = worker_of(job)
     container = wid.rsplit("-", 1)[0] if wid else None
+    workers_before = len((call("GET", "/healthz")[1] or {}).get("workers", {}).get("ids", [])) or 2
     print(f"SIGKILL worker {wid} (container {container}) mid-frame-extraction")
     subprocess.run(["docker", "kill", "-s", "KILL", container], check=False, capture_output=True)
-    t0 = time.time()
+    t_kill = datetime.now(timezone.utc)  # noqa: UP017 (script supports Python 3.9)
     final = watch(job)
     call("DELETE", "/admin/faults", admin=True)
-    print(f"recovered and finished {time.time() - t0:.1f}s after the kill; status={final['status']}")
-    for e in call("GET", f"/admin/jobs/{job}/events", admin=True)[1]["events"]:
+    events = call("GET", f"/admin/jobs/{job}/events", admin=True)[1]["events"]
+    print("event log (times in UTC):")
+    for e in events:
         print(f"  {e['at'][11:19]} {e['kind']:<16} {e['to'] or '':<20} {e['worker_id'] or ''}")
-    print("Restart the killed worker with:  docker compose up -d worker")
+    redelivered = [e for e in events if e["kind"] == "REDELIVERED"]
+    if redelivered:
+        t_re = datetime.fromisoformat(redelivered[-1]["at"].replace("Z", "+00:00"))
+        if t_re.tzinfo is None:
+            t_re = t_re.replace(tzinfo=timezone.utc)  # noqa: UP017
+        print(f"recovery: another worker ({redelivered[-1]['worker_id']}) took over "
+              f"{max((t_re - t_kill).total_seconds(), 0):.1f}s after the kill")
+    print(f"job finished {(datetime.now(timezone.utc) - t_kill).total_seconds():.1f}s after the kill; "  # noqa: UP017
+          f"status={final['status']}")
+    print(f"Restart the killed worker with:  docker compose --profile obs up -d --scale worker={workers_before}")
 
 
 def cmd_burst(urls: list[str]) -> None:
@@ -147,6 +164,155 @@ def cmd_burst(urls: list[str]) -> None:
         print(time.strftime("%H:%M:%S"), " | ".join(rows) if rows else "")
         time.sleep(3)
     print("all jobs finished. Check Grafana (docker compose --profile obs up -d): 'HTTP 429s' for llm stays 0.")
+
+
+# ---------------------------------------------------------------------------- live cluster view
+STAGE_LABEL = {"transcribe": "TRANSCRIBING", "summarize": "SUMMARIZING", "frames": "EXTRACTING_FRAMES",
+               "publish": "PUBLISHING"}
+ANSI = {"dim": "\033[2m", "bold": "\033[1m", "red": "\033[91m", "green": "\033[92m", "yellow": "\033[93m",
+        "cyan": "\033[96m", "magenta": "\033[95m", "reset": "\033[0m"}
+WORKER_FILTER = ["--filter", "label=com.docker.compose.service=worker"]
+
+
+def _short_name(container: str) -> str:
+    """video-notes-worker-3 -> worker-3"""
+    i = container.rfind("worker-")
+    return container[i:] if i >= 0 else container
+
+
+def _local_time(ts: str | None) -> str:
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().strftime("%H:%M:%S")
+    except (AttributeError, ValueError):
+        return time.strftime("%H:%M:%S")
+
+
+def _describe(rec: dict) -> tuple[str, str] | None:
+    """One worker log record -> (colour, text), or None for noise."""
+    ev, job = rec.get("event"), (rec.get("job_id") or "")[:8]
+    stage = STAGE_LABEL.get(rec.get("stage"), rec.get("stage") or "")
+    where = f"job {job}  {stage:<17}"
+    if ev == "stage_started":
+        if rec.get("redelivered"):
+            return "yellow", f"{where} TOOK OVER: message redelivered by RabbitMQ after its worker died"
+        if rec.get("claim") == "RESUMED":
+            if rec.get("rl_attempt"):
+                return "cyan", f"{where} picked up again after the wait (rate-limit retry {rec['rl_attempt']})"
+            return "cyan", f"{where} picked up again (attempt {rec.get('attempt', 0) + 1})"
+        return "cyan", f"{where} started"
+    if ev == "stage_finished":
+        nxt = STAGE_LABEL.get(rec.get("next_stage"), rec.get("next_stage"))
+        return "dim", f"{where} done, saved, next: {nxt}"
+    if ev == "retry_scheduled":
+        reason, delay = rec.get("reason"), rec.get("delay_sec")
+        if reason == "RATE_LIMITED":
+            return "magenta", (f"{where} HTTP 429 from {rec.get('api')}: waiting {delay}s "
+                               f"(rate-limit retry {rec.get('rl_attempt')})")
+        if reason == "SELF_THROTTLED":
+            return "magenta", (f"{where} shared {rec.get('api')} limit full: queued {delay}s, "
+                               f"no request sent, no retry budget used")
+        return "yellow", (f"{where} temporary error {rec.get('code')}: retry in {delay}s "
+                          f"(attempt {rec.get('attempt')})")
+    if ev == "job_completed":
+        return "green", f"job {job}  {rec.get('status')}"
+    if ev == "job_failed":
+        return "red", f"job {job}  FAILED {rec.get('code')}: {str(rec.get('error'))[:80]}"
+    if ev == "job_dead_lettered":
+        return "red", f"job {job}  DEAD_LETTERED ({rec.get('code')}): moved to jobs.dlq"
+    if ev == "message_dropped":
+        return "dim", f"{where} message dropped ({rec.get('reason')}): job already finished or cancelled"
+    if ev == "worker_ready":
+        return "green", f"ready ({rec.get('worker_id')}), pulling from the queues"
+    if ev == "worker_stopping":
+        return "yellow", "SIGTERM: finishing its current stage, then exiting (graceful shutdown)"
+    if rec.get("level") == "error":
+        return "red", f"{ev}: {str(rec.get('error'))[:100]}"
+    return None
+
+
+def cmd_live() -> None:
+    """Merge every worker's logs and container start/die events into one readable timeline."""
+    import queue
+    import threading
+
+    if os.name == "nt":
+        os.system("")  # enables ANSI colours in the Windows console
+    lines: queue.Queue = queue.Queue()
+    procs: list[subprocess.Popen] = []
+
+    def spawn(args: list[str]) -> subprocess.Popen:
+        p = subprocess.Popen(["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace")
+        procs.append(p)
+        return p
+
+    def follow(container: str) -> None:
+        p = spawn(["logs", "-f", "--since", "1s", container])
+        for raw in p.stdout:
+            lines.put(("log", container, raw))
+
+    def watch_events() -> None:
+        p = spawn(["events", "--filter", "type=container", *WORKER_FILTER, "--filter", "event=start",
+                   "--filter", "event=die", "--format",
+                   "{{.Action}} {{.Actor.Attributes.name}} {{.Actor.Attributes.exitCode}}"])
+        for raw in p.stdout:
+            lines.put(("docker", None, raw))
+
+    def start_follower(container: str) -> None:
+        threading.Thread(target=follow, args=(container,), daemon=True).start()
+
+    names = subprocess.run(["docker", "ps", *WORKER_FILTER, "--format", "{{.Names}}"], capture_output=True,
+                           text=True).stdout.split()
+    if not names:
+        sys.exit("No worker containers are running. Start the stack first.")
+    for n in names:
+        start_follower(n)
+    threading.Thread(target=watch_events, daemon=True).start()
+
+    c = ANSI
+    print(f"{c['bold']}Live view of {len(names)} workers: {', '.join(sorted(_short_name(n) for n in names))}"
+          f"{c['reset']}   (Ctrl+C to stop)")
+
+    def show(when: str, who: str, colour: str, text: str) -> None:
+        print(f"{c['dim']}{when}{c['reset']}  {c['bold']}{who:<9}{c['reset']} {c[colour]}{text}{c['reset']}",
+              flush=True)
+
+    try:
+        while True:
+            kind, container, raw = lines.get()
+            if kind == "docker":
+                parts = raw.split()
+                if len(parts) < 2:
+                    continue
+                action, name = parts[0], parts[1]
+                who = _short_name(name)
+                if action == "start":
+                    show(time.strftime("%H:%M:%S"), who, "green", "container started")
+                    start_follower(name)
+                elif action == "die":
+                    code = parts[2] if len(parts) > 2 else "?"
+                    if code == "137":
+                        show(time.strftime("%H:%M:%S"), who, "red",
+                             "KILLED (SIGKILL, exit 137): no clean-up; its unacked message goes back to RabbitMQ")
+                    else:
+                        show(time.strftime("%H:%M:%S"), who, "yellow", f"container stopped (exit {code})")
+                continue
+            raw = raw.strip()
+            start = raw.find("{")
+            if start < 0:
+                continue
+            try:
+                rec = json.loads(raw[start:])
+            except json.JSONDecodeError:
+                continue
+            out = _describe(rec)
+            if out:
+                show(_local_time(rec.get("timestamp")), _short_name(container), *out)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for p in procs:
+            p.terminate()
 
 
 def main() -> None:
@@ -166,6 +332,7 @@ def main() -> None:
     sub.add_parser("crash").add_argument("url")
     sub.add_parser("burst").add_argument("urls", nargs="+")
     sub.add_parser("dlq")
+    sub.add_parser("live")
     a = p.parse_args()
 
     if a.cmd == "health":
@@ -201,6 +368,8 @@ def main() -> None:
         cmd_burst(a.urls)
     elif a.cmd == "dlq":
         print(json.dumps(call("GET", "/admin/dlq", admin=True)[1], indent=2))
+    elif a.cmd == "live":
+        cmd_live()
 
 
 if __name__ == "__main__":

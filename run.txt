@@ -1,0 +1,32 @@
+docker compose --profile obs up -d --build --scale worker=3
+python scripts/demo.py health
+
+
+python scripts/demo.py faults clear
+python scripts/demo.py live
+
+python scripts/demo.py faults set llm_429=2 youtube_429=1 notion_429=1
+
+python scripts/demo.py crash "https://www.youtube.com/watch?v=CxGSnA-RTsA"
+
+docker compose --profile obs up -d --scale worker=3
+
+python scripts/demo.py faults set frame_fail_rate=0.5
+python scripts/demo.py submit "https://www.youtube.com/watch?v=CxGSnA-RTsA" --watch
+python scripts/demo.py faults clear
+
+
+python scripts/demo.py submit "https://www.youtube.com/watch?v=CxGSnA-RTsA" --unavailable --watch
+python scripts/demo.py dlq
+
+
+
+docker compose restart rabbitmq
+
+docker compose stop gateway
+docker compose start gateway
+
+
+docker compose stop rabbitmq
+
+docker compose stop gateway

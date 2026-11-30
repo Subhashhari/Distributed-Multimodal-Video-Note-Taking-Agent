@@ -8,10 +8,11 @@ deployment and tests.
 Related documents:
 - [OVERVIEW.md](OVERVIEW.md): the problem, the design decisions and the status (read it first).
 - [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md): a one-page summary of the problem and what was built.
-- [README.md](README.md): setup and the failure-demo runbook.
+- [README.md](../README.md): setup and the failure-demo runbook.
 - [DEMO.md](DEMO.md): the demo-day guide, scenario by scenario (S1–S9), with reset steps and troubleshooting.
+- [DEMO_COMMANDS.md](DEMO_COMMANDS.md): every demo command in order, with one line on why each is run.
 - [PLAN.md](PLAN.md): the original full design (section numbers are cited in code comments).
-- [MANUAL_STEPS.md](MANUAL_STEPS.md): one-time manual setup (keys, Notion connection, extension loading).
+- [README.md §2](../README.md#2-real-mode-setup): one-time manual setup (keys, Notion connection, extension loading).
 
 All paths below are relative to the repository root. Line links point at the main definition of each item.
 
@@ -94,78 +95,78 @@ asyncio and httpx. Blocking libraries (yt-dlp, youtube-transcript-api, faster-wh
 
 | File | Implements |
 |---|---|
-| [config.py](src/notetaker/common/config.py) | `Settings` (pydantic-settings, reads `.env`, case-insensitive). About 60 tunables plus the derived properties `backoff_schedule` (picks the prod or demo schedule, sorted and validated), `stages` (parses `WORKER_STAGES`) and `cors_origins`. `daily_counter_key(api, day)` names the Redis key for a requests-per-day counter (for the LLM, scoped by an API-key fingerprint, §8.2). `get_settings()` is `lru_cache`d. `STAGE_NAMES` tuple |
-| [states.py](src/notetaker/common/states.py) | `Status` StrEnum, `TERMINAL`/`SUCCESS` sets, `STAGES` order, `STAGE_STATUS` map, the `ALLOWED` transition table, `PROGRESS` ranges per stage, and the helpers `can_transition`, `prev_status`, `next_stage`, `pipeline_index`, `stage_progress` |
-| [errors.py](src/notetaker/common/errors.py) | The error taxonomy that drives all retry logic: `PipelineError` → `RateLimited` (with `api`, `retry_after`, `self_throttled`), `TransientError`, `FatalError`, `FrameError` |
-| [db.py](src/notetaker/common/db.py) | SQLAlchemy models `Job`, `JobEvent`, `StageArtifact`, `Frame`. A `JSONType` that becomes JSONB on Postgres and JSON on SQLite. `Database` wrapper (async engine with `pool_pre_ping`, sessionmaker, `create_all`, `ping`, `dispose`) |
-| [repo.py](src/notetaker/common/repo.py) | **Every** state read and write: `create_job` (idempotency key), `claim_stage` (row-locked compare-and-set), `set_progress` (monotonic), `update_job` (field allow-list), `add_warning`, `schedule_retry`, `mark_failed`, `mark_dead_lettered`, `complete_job`, `reset_for_replay`, artifact get/put, and frame upsert/list/captured/failed/update |
-| [messaging.py](src/notetaker/common/messaging.py) | RabbitMQ topology constants and declaration, the `Envelope` message model, `BrokerProtocol` (so tests can swap in a fake), and `Broker`: a robust connection, a publisher-confirm channel, `publish_stage`/`publish_retry`/`publish_dead_letter`, `get` (basic.get) and `ping` |
-| [crypto.py](src/notetaker/common/crypto.py) | `TokenCipher`: Fernet encryption of the Notion token inside queue messages. Rejects empty or placeholder keys with a helpful message |
-| [faults.py](src/notetaker/common/faults.py) | Demo fault injection backed by the Redis hash `faults`: `validate_faults`, `Faults.take` (counter faults), `value`, `check_rate_limit`, `check_transient`, `frame_should_fail` |
-| [logging.py](src/notetaker/common/logging.py) | structlog setup (JSON or console), ISO UTC timestamps, and a redaction processor for secret-bearing keys |
-| [youtube_urls.py](src/notetaker/common/youtube_urls.py) | Pure, network-free validation: `parse_youtube_url` (watch, youtu.be, shorts, embed, live, v, nocookie, music, m.), `canonical_watch_url`, `normalize_notion_id` (accepts a 32-hex id, a dashed UUID or a pasted page URL) |
-| [migrate.py](src/notetaker/common/migrate.py) | One-shot schema creation with 30 retries 2 s apart (waits for Postgres) |
+| [config.py](../src/notetaker/common/config.py) | `Settings` (pydantic-settings, reads `.env`, case-insensitive). About 60 tunables plus the derived properties `backoff_schedule` (picks the prod or demo schedule, sorted and validated), `stages` (parses `WORKER_STAGES`) and `cors_origins`. `daily_counter_key(api, day)` names the Redis key for a requests-per-day counter (for the LLM, scoped by an API-key fingerprint, §8.2). `get_settings()` is `lru_cache`d. `STAGE_NAMES` tuple |
+| [states.py](../src/notetaker/common/states.py) | `Status` StrEnum, `TERMINAL`/`SUCCESS` sets, `STAGES` order, `STAGE_STATUS` map, the `ALLOWED` transition table, `PROGRESS` ranges per stage, and the helpers `can_transition`, `prev_status`, `next_stage`, `pipeline_index`, `stage_progress` |
+| [errors.py](../src/notetaker/common/errors.py) | The error taxonomy that drives all retry logic: `PipelineError` → `RateLimited` (with `api`, `retry_after`, `self_throttled`), `TransientError`, `FatalError`, `FrameError` |
+| [db.py](../src/notetaker/common/db.py) | SQLAlchemy models `Job`, `JobEvent`, `StageArtifact`, `Frame`. A `JSONType` that becomes JSONB on Postgres and JSON on SQLite. `Database` wrapper (async engine with `pool_pre_ping`, sessionmaker, `create_all`, `ping`, `dispose`) |
+| [repo.py](../src/notetaker/common/repo.py) | **Every** state read and write: `create_job` (idempotency key), `claim_stage` (row-locked compare-and-set), `set_progress` (monotonic), `update_job` (field allow-list), `add_warning`, `schedule_retry`, `mark_failed`, `mark_dead_lettered`, `complete_job`, `reset_for_replay`, artifact get/put, and frame upsert/list/captured/failed/update |
+| [messaging.py](../src/notetaker/common/messaging.py) | RabbitMQ topology constants and declaration, the `Envelope` message model, `BrokerProtocol` (so tests can swap in a fake), and `Broker`: a robust connection, a publisher-confirm channel, `publish_stage`/`publish_retry`/`publish_dead_letter`, `get` (basic.get) and `ping` |
+| [crypto.py](../src/notetaker/common/crypto.py) | `TokenCipher`: Fernet encryption of the Notion token inside queue messages. Rejects empty or placeholder keys with a helpful message |
+| [faults.py](../src/notetaker/common/faults.py) | Demo fault injection backed by the Redis hash `faults`: `validate_faults`, `Faults.take` (counter faults), `value`, `check_rate_limit`, `check_transient`, `frame_should_fail` |
+| [logging.py](../src/notetaker/common/logging.py) | structlog setup (JSON or console), ISO UTC timestamps, and a redaction processor for secret-bearing keys |
+| [youtube_urls.py](../src/notetaker/common/youtube_urls.py) | Pure, network-free validation: `parse_youtube_url` (watch, youtu.be, shorts, embed, live, v, nocookie, music, m.), `canonical_watch_url`, `normalize_notion_id` (accepts a 32-hex id, a dashed UUID or a pasted page URL) |
+| [migrate.py](../src/notetaker/common/migrate.py) | One-shot schema creation with 30 retries 2 s apart (waits for Postgres) |
 
 ### 2.2 `src/notetaker/gateway/`: HTTP API (never runs pipeline work)
 
 | File | Implements |
 |---|---|
-| [main.py](src/notetaker/gateway/main.py) | `create_app()` factory: the lifespan opens the DB, `TokenCipher`, `Broker` and Redis (tests inject fakes). CORS middleware, error handlers, the `/metrics` ASGI mount, and the three routers |
-| [routes_jobs.py](src/notetaker/gateway/routes_jobs.py) | `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/results`. `CreateJobRequest` model. Prometheus counters `notes_jobs_submitted_total` and `notes_jobs_rejected_total{code}` |
-| [routes_system.py](src/notetaker/gateway/routes_system.py) | `GET /livez`, `GET /healthz` (dependency checks, live workers from heartbeats, LLM daily quota left), `GET /config/public`, `POST /oauth/notion/exchange` |
-| [routes_admin.py](src/notetaker/gateway/routes_admin.py) | Bearer-token-guarded `/admin/*`: DLQ list, DLQ replay, the per-job event log, and fault get/set/clear |
-| [views.py](src/notetaker/gateway/views.py) | Response serialisers: `status_view`, `results_view`, `retry_view`, `public_result` (only `notion_page_url`, `frames_requested`, `frames_published` are exposed), and `iso` |
-| [api_errors.py](src/notetaker/gateway/api_errors.py) | `ApiError` and handlers that make **every** error `{"error": {"code", "message"}}`, including validation errors (400), unknown routes and unhandled exceptions (500) |
+| [main.py](../src/notetaker/gateway/main.py) | `create_app()` factory: the lifespan opens the DB, `TokenCipher`, `Broker` and Redis (tests inject fakes). CORS middleware, error handlers, the `/metrics` ASGI mount, and the three routers |
+| [routes_jobs.py](../src/notetaker/gateway/routes_jobs.py) | `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/results`. `CreateJobRequest` model. Prometheus counters `notes_jobs_submitted_total` and `notes_jobs_rejected_total{code}` |
+| [routes_system.py](../src/notetaker/gateway/routes_system.py) | `GET /livez`, `GET /healthz` (dependency checks, live workers from heartbeats, LLM daily quota left), `GET /config/public`, `POST /oauth/notion/exchange` |
+| [routes_admin.py](../src/notetaker/gateway/routes_admin.py) | Bearer-token-guarded `/admin/*`: DLQ list, DLQ replay, the per-job event log, and fault get/set/clear |
+| [views.py](../src/notetaker/gateway/views.py) | Response serialisers: `status_view`, `results_view`, `retry_view`, `public_result` (only `notion_page_url`, `frames_requested`, `frames_published` are exposed), and `iso` |
+| [api_errors.py](../src/notetaker/gateway/api_errors.py) | `ApiError` and handlers that make **every** error `{"error": {"code", "message"}}`, including validation errors (400), unknown routes and unhandled exceptions (500) |
 
 ### 2.3 `src/notetaker/worker/`: stage execution
 
 | File | Implements |
 |---|---|
-| [main.py](src/notetaker/worker/main.py) | Process bootstrap: worker id, the heartbeat task, `WORKER_CONCURRENCY` poll loops, the DLQ-event watcher, the metrics HTTP server, SIGTERM/SIGINT handling and graceful shutdown |
-| [runner.py](src/notetaker/worker/runner.py) | `StageRunner.process`: decode the envelope, claim, run the handler under `STAGE_TIMEOUT_SEC`, route the outcome (advance, complete, retry, fail, dead-letter). `handle_dlq_event` for crash loops |
-| [context.py](src/notetaker/worker/context.py) | `StageContext` (job, envelope, settings, db, faults, cipher, lazily decrypted `notion_token`, `debug`, `progress()`, `fault_delay()`) and the `StageHandler` protocol |
-| [retry.py](src/notetaker/worker/retry.py) | `pick_delay`: chooses a backoff tier from the configured schedule and rounds a `Retry-After` up to the next existing tier, so a matching retry queue always exists |
-| [ratelimit.py](src/notetaker/worker/ratelimit.py) | `RateLimiter`: Redis Lua sliding-window limiter (requests and tokens), daily counter, lease semaphore, self-throttling, `penalize`, `reconcile`. `limits_from_settings` |
-| [metrics.py](src/notetaker/worker/metrics.py) | All worker Prometheus metrics (§17) |
-| [stages/\_\_init\_\_.py](src/notetaker/worker/stages/__init__.py) | `build_handlers`: stub handlers, or real handlers wired to a shared `RateLimiter`, `YouTubeClient` and `LLMService` |
-| [stages/real.py](src/notetaker/worker/stages/real.py) | `Transcribe`, `Summarize`, `Frames`, `Publish`: the real, idempotent stages |
-| [stages/stub.py](src/notetaker/worker/stages/stub.py) | Fake stages with the same idempotency rules and fault hooks. They produce `notion.so/stub-<job>` URLs |
-| [clients/http.py](src/notetaker/worker/clients/http.py) | `send` (maps timeouts and connection errors to `TransientError`, records metrics), `raise_common` (429 → `RateLimited`, 5xx → `TransientError`), and `retry_after_seconds` (handles both seconds and HTTP-date forms) |
-| [clients/youtube.py](src/notetaker/worker/clients/youtube.py) | `YouTubeClient`: metadata, stream URL, the three-source transcript fallback chain, yt-dlp error classification, `transcribe_audio` (faster-whisper), `parse_json3`, `clean_segments` |
-| [clients/ffmpeg.py](src/notetaker/worker/clients/ffmpeg.py) | `capture_frame` (the **only** code path that produces images), `validate_jpeg` (size, decode and blank checks), `downscale_for_vision` |
-| [clients/notion.py](src/notetaker/worker/clients/notion.py) | `NotionClient`: status-code mapping, `resolve_parent`, `find_child_page`, `create_page`, `list_children`, `delete_block`, `append_children` (batches of 100), `upload_image` (File Upload API). `NotionValidationError` |
-| [llm/service.py](src/notetaker/worker/llm/service.py) | `LLMService`: token estimate, limiter acquire/release/reconcile, one JSON-repair re-prompt, quick in-place retries on a 503, fallback-model rules, overload → "busy" mapping. `synthesize`, `reduce`, `verify_frames`. `build_llm_service` |
-| [llm/providers.py](src/notetaker/worker/llm/providers.py) | `GeminiProvider`, `OllamaProvider`, `OpenAICompatProvider` (also used for `openai`), `MockProvider`. `_gemini_schema` converter. `build_provider` |
-| [pipeline/transcript.py](src/notetaker/worker/pipeline/transcript.py) | `mmss`, `estimate_tokens` (chars/4), `merge_windows` (8 s lines), `Chunk`, `chunk_transcript` (token-bounded chunks with a time overlap) |
-| [pipeline/prompts.py](src/notetaker/worker/pipeline/prompts.py) | System prompts `SYNTH_SYSTEM`, `REDUCE_SYSTEM`, `VERIFY_SYSTEM` and the user-prompt builders |
-| [pipeline/synthesis.py](src/notetaker/worker/pipeline/synthesis.py) | Pydantic output models, the JSON schemas sent to the model, `repair_times`, `merge_chunks`, `select_moments` |
-| [pipeline/notion_blocks.py](src/notetaker/worker/pipeline/notion_blocks.py) | `build_page_blocks`: the Notion page layout. `image_block` enforces "every image has a caption" (Constraint B) |
+| [main.py](../src/notetaker/worker/main.py) | Process bootstrap: worker id, the heartbeat task, `WORKER_CONCURRENCY` poll loops, the DLQ-event watcher, the metrics HTTP server, SIGTERM/SIGINT handling and graceful shutdown |
+| [runner.py](../src/notetaker/worker/runner.py) | `StageRunner.process`: decode the envelope, claim, run the handler under `STAGE_TIMEOUT_SEC`, route the outcome (advance, complete, retry, fail, dead-letter). `handle_dlq_event` for crash loops |
+| [context.py](../src/notetaker/worker/context.py) | `StageContext` (job, envelope, settings, db, faults, cipher, lazily decrypted `notion_token`, `debug`, `progress()`, `fault_delay()`) and the `StageHandler` protocol |
+| [retry.py](../src/notetaker/worker/retry.py) | `pick_delay`: chooses a backoff tier from the configured schedule and rounds a `Retry-After` up to the next existing tier, so a matching retry queue always exists |
+| [ratelimit.py](../src/notetaker/worker/ratelimit.py) | `RateLimiter`: Redis Lua sliding-window limiter (requests and tokens), daily counter, lease semaphore, self-throttling, `penalize`, `reconcile`. `limits_from_settings` |
+| [metrics.py](../src/notetaker/worker/metrics.py) | All worker Prometheus metrics (§17) |
+| [stages/\_\_init\_\_.py](../src/notetaker/worker/stages/__init__.py) | `build_handlers`: stub handlers, or real handlers wired to a shared `RateLimiter`, `YouTubeClient` and `LLMService` |
+| [stages/real.py](../src/notetaker/worker/stages/real.py) | `Transcribe`, `Summarize`, `Frames`, `Publish`: the real, idempotent stages |
+| [stages/stub.py](../src/notetaker/worker/stages/stub.py) | Fake stages with the same idempotency rules and fault hooks. They produce `notion.so/stub-<job>` URLs |
+| [clients/http.py](../src/notetaker/worker/clients/http.py) | `send` (maps timeouts and connection errors to `TransientError`, records metrics), `raise_common` (429 → `RateLimited`, 5xx → `TransientError`), and `retry_after_seconds` (handles both seconds and HTTP-date forms) |
+| [clients/youtube.py](../src/notetaker/worker/clients/youtube.py) | `YouTubeClient`: metadata, stream URL, the three-source transcript fallback chain, yt-dlp error classification, `transcribe_audio` (faster-whisper), `parse_json3`, `clean_segments` |
+| [clients/ffmpeg.py](../src/notetaker/worker/clients/ffmpeg.py) | `capture_frame` (the **only** code path that produces images), `validate_jpeg` (size, decode and blank checks), `downscale_for_vision` |
+| [clients/notion.py](../src/notetaker/worker/clients/notion.py) | `NotionClient`: status-code mapping, `resolve_parent`, `find_child_page`, `create_page`, `list_children`, `delete_block`, `append_children` (batches of 100), `upload_image` (File Upload API). `NotionValidationError` |
+| [llm/service.py](../src/notetaker/worker/llm/service.py) | `LLMService`: token estimate, limiter acquire/release/reconcile, one JSON-repair re-prompt, quick in-place retries on a 503, fallback-model rules, overload → "busy" mapping. `synthesize`, `reduce`, `verify_frames`. `build_llm_service` |
+| [llm/providers.py](../src/notetaker/worker/llm/providers.py) | `GeminiProvider`, `OllamaProvider`, `OpenAICompatProvider` (also used for `openai`), `MockProvider`. `_gemini_schema` converter. `build_provider` |
+| [pipeline/transcript.py](../src/notetaker/worker/pipeline/transcript.py) | `mmss`, `estimate_tokens` (chars/4), `merge_windows` (8 s lines), `Chunk`, `chunk_transcript` (token-bounded chunks with a time overlap) |
+| [pipeline/prompts.py](../src/notetaker/worker/pipeline/prompts.py) | System prompts `SYNTH_SYSTEM`, `REDUCE_SYSTEM`, `VERIFY_SYSTEM` and the user-prompt builders |
+| [pipeline/synthesis.py](../src/notetaker/worker/pipeline/synthesis.py) | Pydantic output models, the JSON schemas sent to the model, `repair_times`, `merge_chunks`, `select_moments` |
+| [pipeline/notion_blocks.py](../src/notetaker/worker/pipeline/notion_blocks.py) | `build_page_blocks`: the Notion page layout. `image_block` enforces "every image has a caption" (Constraint B) |
 
 ### 2.4 Everything else
 
 | Path | Implements |
 |---|---|
-| [extension/manifest.json](extension/manifest.json) | MV3 manifest. The pinned `key` gives a stable extension id (`cfaokfnedgejbfoelphincfdjinidhpb`) and therefore a stable OAuth redirect URI |
-| [extension/content/youtube.js](extension/content/youtube.js), [youtube.css](extension/content/youtube.css) | Take Notes button injection, the client-side 20-minute check, toasts |
-| [extension/background.js](extension/background.js) | Notion OAuth or token connect, job submission, polling (popup port plus alarm), badge, notifications, message router |
-| [extension/lib/api.js](extension/lib/api.js) | Gateway client (`config`, `health`, `submit`, `status`, `results`, `exchange`) and `notionSearchPages` |
-| [extension/lib/status.js](extension/lib/status.js) | Status, error, retry and warning code → plain English text. The stepper definition |
-| [extension/lib/store.js](extension/lib/store.js) | `chrome.storage.local` wrapper for settings, auth and jobs (max 20 kept) |
-| [extension/popup/](extension/popup/) | Job cards: stepper, progress bar, live retry countdown, warnings, View in Notion, Try again |
-| [extension/options/](extension/options/) | Gateway URL (with an optional host-permission request), Notion connect, disconnect or token, destination page picker, dev "fail these frames" |
-| [scripts/demo.py](scripts/demo.py) | Standard-library CLI for every grader scenario (§16) |
-| [observability/](observability/) | Prometheus scrape config, Grafana datasource and dashboard provisioning, and the "Video Notes Pipeline" dashboard JSON |
-| [docker-compose.yml](docker-compose.yml) | The whole stack (§19) |
-| [services/gateway/Dockerfile](services/gateway/Dockerfile), [services/worker/Dockerfile](services/worker/Dockerfile) | Images (§19) |
-| [pyproject.toml](pyproject.toml) | Dependencies (`[worker]` and `[dev]` extras), hatchling build, pytest and ruff config |
-| [.env.example](.env.example) | Documented template for every setting |
-| [tests/](tests/) | Python unit, contract and integration tests, plus Node tests for the extension (§20) |
+| [extension/manifest.json](../extension/manifest.json) | MV3 manifest. The pinned `key` gives a stable extension id (`cfaokfnedgejbfoelphincfdjinidhpb`) and therefore a stable OAuth redirect URI |
+| [extension/content/youtube.js](../extension/content/youtube.js), [youtube.css](../extension/content/youtube.css) | Take Notes button injection, the client-side 20-minute check, toasts |
+| [extension/background.js](../extension/background.js) | Notion OAuth or token connect, job submission, polling (popup port plus alarm), badge, notifications, message router |
+| [extension/lib/api.js](../extension/lib/api.js) | Gateway client (`config`, `health`, `submit`, `status`, `results`, `exchange`) and `notionSearchPages` |
+| [extension/lib/status.js](../extension/lib/status.js) | Status, error, retry and warning code → plain English text. The stepper definition |
+| [extension/lib/store.js](../extension/lib/store.js) | `chrome.storage.local` wrapper for settings, auth and jobs (max 20 kept) |
+| [extension/popup/](../extension/popup/) | Job cards: stepper, progress bar, live retry countdown, warnings, View in Notion, Try again |
+| [extension/options/](../extension/options/) | Gateway URL (with an optional host-permission request), Notion connect, disconnect or token, destination page picker, dev "fail these frames" |
+| [scripts/demo.py](../scripts/demo.py) | Standard-library CLI for every grader scenario (§16) |
+| [observability/](../observability/) | Prometheus scrape config, Grafana datasource and dashboard provisioning, and the "Video Notes Pipeline" dashboard JSON |
+| [docker-compose.yml](../docker-compose.yml) | The whole stack (§19) |
+| [services/gateway/Dockerfile](../services/gateway/Dockerfile), [services/worker/Dockerfile](../services/worker/Dockerfile) | Images (§19) |
+| [pyproject.toml](../pyproject.toml) | Dependencies (`[worker]` and `[dev]` extras), hatchling build, pytest and ruff config |
+| [.env.example](../.env.example) | Documented template for every setting |
+| [tests/](../tests/) | Python unit, contract and integration tests, plus Node tests for the extension (§20) |
 
 ---
 
 ## 3. Data model (PostgreSQL)
 
-Defined in [db.py](src/notetaker/common/db.py). The schema is created by `Base.metadata.create_all`, either from the
+Defined in [db.py](../src/notetaker/common/db.py). The schema is created by `Base.metadata.create_all`, either from the
 `migrate` service or at startup when `AUTO_CREATE_SCHEMA=true`. There is no migration tool. The same models run
 on SQLite (aiosqlite) in tests.
 
@@ -230,7 +231,7 @@ crash.
 
 ## 4. Job state machine
 
-Defined in [states.py](src/notetaker/common/states.py#L44) and enforced in [repo.py](src/notetaker/common/repo.py).
+Defined in [states.py](../src/notetaker/common/states.py#L44) and enforced in [repo.py](../src/notetaker/common/repo.py).
 
 ```mermaid
 stateDiagram-v2
@@ -257,7 +258,7 @@ stateDiagram-v2
 `StageContext.progress(fraction)` maps a 0–1 fraction into the stage's band. `set_progress` only ever raises the
 value. `complete_job` sets 100.
 
-**Claiming a stage** ([`repo.claim_stage`](src/notetaker/common/repo.py#L114)) runs in one transaction with
+**Claiming a stage** ([`repo.claim_stage`](../src/notetaker/common/repo.py#L114)) runs in one transaction with
 `SELECT … FOR UPDATE` on the job row:
 
 | Current job status | Outcome | Runner action |
@@ -283,7 +284,7 @@ counters.
 ## 5. Messaging (RabbitMQ)
 
 Declared idempotently by every process on connect, in
-[`Broker.declare_topology`](src/notetaker/common/messaging.py#L118).
+[`Broker.declare_topology`](../src/notetaker/common/messaging.py#L118).
 
 ```mermaid
 flowchart LR
@@ -330,13 +331,13 @@ that was declared with a different TTL.
 
 ## 6. Worker runtime and the ack protocol
 
-### 6.1 Process ([worker/main.py](src/notetaker/worker/main.py))
+### 6.1 Process ([worker/main.py](../src/notetaker/worker/main.py))
 
 - **Worker id:** `<hostname[:24]>-<pid>`. Inside compose the hostname is the container id, which `demo.py crash`
   uses to kill the right container.
 - **Heartbeat:** `SET worker:<id>:hb {stages, started, version} EX HEARTBEAT_TTL_SEC` (15 s), refreshed every
   TTL/3. `/healthz` counts live workers by scanning these keys. The key is deleted on clean shutdown.
-- **Poll loops** ([`poll_loop`](src/notetaker/worker/main.py#L57)): `WORKER_CONCURRENCY` (default 1) independent
+- **Poll loops** ([`poll_loop`](../src/notetaker/worker/main.py#L57)): `WORKER_CONCURRENCY` (default 1) independent
   loops. Each tries `basic.get` (`no_ack=False`) on the stage queues in **reverse pipeline order** (publish →
   frames → summarize → transcribe), filtered by `WORKER_STAGES`. If all are empty it waits
   `WORKER_POLL_INTERVAL_SEC` (0.5 s). Pull-based consumption means a worker never holds more than one unacked
@@ -353,7 +354,7 @@ that was declared with a different TTL.
   `stop_grace_period` is 30 s) to finish and ack. Anything still running is cancelled, stays unacked, and is
   redelivered. `tini` is PID 1 in the image, so signals reach Python.
 
-### 6.2 One stage message ([`StageRunner._process`](src/notetaker/worker/runner.py#L82))
+### 6.2 One stage message ([`StageRunner._process`](../src/notetaker/worker/runner.py#L82))
 
 ```mermaid
 sequenceDiagram
@@ -396,7 +397,7 @@ so a poison message can't loop. Every outcome records `notes_stage_duration_seco
 
 ## 7. Error taxonomy, retries and the DLQ
 
-Every external failure ends up as one of the classes in [errors.py](src/notetaker/common/errors.py). The runner
+Every external failure ends up as one of the classes in [errors.py](../src/notetaker/common/errors.py). The runner
 routes on the class alone:
 
 | Raised | Runner path | Budget | Result |
@@ -407,7 +408,7 @@ routes on the class alone:
 | `TransientError`, `TimeoutError` (stage timeout → `STAGE_TIMEOUT`), anything else (`UNEXPECTED_ERROR`, logged with a stack trace) | `_on_transient` | `attempt` (job-wide), max `MAX_ATTEMPTS` = 5 | Attempts 1–4: retry queue at tier `attempt`. The 5th failure → DLQ with the original error code |
 | `FrameError` | caught inside the Frames stage | n/a | Never reaches the runner. It becomes a frame warning |
 
-**Backoff** ([retry.py](src/notetaker/worker/retry.py)): `pick_delay(schedule, attempt, retry_after)` returns
+**Backoff** ([retry.py](../src/notetaker/worker/retry.py)): `pick_delay(schedule, attempt, retry_after)` returns
 `schedule[min(attempt, len)-1]`, so the prod schedule gives 10 s, 30 s, 90 s, 90 s, …. If `retry_after` is
 larger than that, it rounds up to the smallest tier ≥ `retry_after`, or the largest tier. Delays always come from
 the schedule, because only those retry queues exist.
@@ -426,7 +427,7 @@ stage the job died in. Saved artifacts are reused, so completed stages are not r
 
 ## 8. Global rate limiting (Redis)
 
-[ratelimit.py](src/notetaker/worker/ratelimit.py). One `RateLimiter` per worker process, with all state in Redis,
+[ratelimit.py](../src/notetaker/worker/ratelimit.py). One `RateLimiter` per worker process, with all state in Redis,
 so the limits are global across any number of workers. Every check is an atomic Lua script.
 
 ### 8.1 Limits per API (`limits_from_settings`)
@@ -475,10 +476,10 @@ stop.
 
 ## 9. Pipeline stages
 
-The real handlers are in [stages/real.py](src/notetaker/worker/stages/real.py). Every stage first calls
+The real handlers are in [stages/real.py](../src/notetaker/worker/stages/real.py). Every stage first calls
 `faults.check_transient()` and, except Frames, `fault_delay()`. Each stage starts with an idempotency check.
 
-### 9.1 Transcribe ([`Transcribe.run`](src/notetaker/worker/stages/real.py#L32))
+### 9.1 Transcribe ([`Transcribe.run`](../src/notetaker/worker/stages/real.py#L32))
 
 1. Skip if the `transcribe` artifact exists.
 2. `debug.unavailable` (demo only) → `TransientError VIDEO_UNAVAILABLE`, which ends up in the DLQ.
@@ -509,7 +510,7 @@ yt-dlp errors are classified by message text (`classify_ytdlp_error`): 429 → `
 `YOUTUBE_ERROR`. All of these are *transient*, so an unavailable video goes through the retries and lands in
 the DLQ, as the spec requires.
 
-### 9.2 Summarize ([`Summarize.run`](src/notetaker/worker/stages/real.py#L62))
+### 9.2 Summarize ([`Summarize.run`](../src/notetaker/worker/stages/real.py#L62))
 
 1. Skip if the `summarize` artifact exists. Load `transcribe` (missing → `TransientError ARTIFACT_MISSING`).
 2. `chunk_transcript(segments, LLM_CHUNK_TOKENS, LLM_CHUNK_OVERLAP_SEC, duration)` (§10.1).
@@ -525,7 +526,7 @@ the DLQ, as the spec requires.
    rows).
 7. Saves the `summarize` artifact.
 
-### 9.3 Extract frames ([`Frames.run`](src/notetaker/worker/stages/real.py#L109))
+### 9.3 Extract frames ([`Frames.run`](../src/notetaker/worker/stages/real.py#L109))
 
 **Capture** (only the `PENDING` frames, so a redelivery resumes where it stopped):
 
@@ -535,7 +536,7 @@ the DLQ, as the spec requires.
   retries. On the last attempt, mark every pending frame `FRAME_EXTRACTION_FAILED` and continue, so the page is
   published text-only rather than failing.
 - Up to `FRAME_CONCURRENCY` (3) captures run in parallel, each with `FRAME_TIMEOUT_SEC` (30 s).
-  [`capture_frame`](src/notetaker/worker/clients/ffmpeg.py#L36) runs:
+  [`capture_frame`](../src/notetaker/worker/clients/ffmpeg.py#L36) runs:
 
   ```
   ffmpeg -nostdin -hide_banner -loglevel error -headers "<yt headers>" \
@@ -545,7 +546,7 @@ the DLQ, as the spec requires.
 
   `-ss` before `-i` is *input seeking*: ffmpeg uses HTTP range requests to fetch only the bytes around `t`. The
   video is never downloaded.
-- [`validate_jpeg`](src/notetaker/worker/clients/ffmpeg.py#L63) rejects output under 1 KB, output that won't
+- [`validate_jpeg`](../src/notetaker/worker/clients/ffmpeg.py#L63) rejects output under 1 KB, output that won't
   decode, images under 16 px, and blank frames (luma stddev < 6 with mean < 12 or > 243 → `FRAME_BLANK`). It
   stores the JPEG bytes, dimensions and SHA-256.
 - Any `FrameError` (an injected fault, timeout, ffmpeg failure or failed validation) → `mark_frame_failed`
@@ -568,7 +569,7 @@ artifact):
   saved, so only verification is redone. Any other vision error is logged and that batch keeps its transcript
   captions, because vision is an enhancement and not a requirement.
 
-### 9.4 Publish ([`Publish.run`](src/notetaker/worker/stages/real.py#L188)): exactly one Notion page
+### 9.4 Publish ([`Publish.run`](../src/notetaker/worker/stages/real.py#L188)): exactly one Notion page
 
 - **Marker:** `[<first 6 hex chars of the job id>]`. **Title:** `"<video title[:180]> — Notes [abc123]"`.
 - `NotionClient.resolve_parent(env.notion_parent_id or job.notion_parent_id)` (§12).
@@ -592,7 +593,7 @@ artifact):
      `publish_state=CONTENT_APPENDED`.
 - Returns the result dict. The runner then calls `complete_job`.
 
-### 9.5 Stub stages ([stages/stub.py](src/notetaker/worker/stages/stub.py))
+### 9.5 Stub stages ([stages/stub.py](../src/notetaker/worker/stages/stub.py))
 
 Same artifacts, frame rows and idempotency rules, with no external calls. Each stage sleeps
 `STUB_STAGE_DELAY_SEC`. The transcript is one segment every 30 s for `debug.duration_sec` (or the client hint,
@@ -604,7 +605,7 @@ next pending frame. Publish returns `https://www.notion.so/stub-<job hex>`. The 
 
 ## 10. Transcript processing and synthesis
 
-### 10.1 Chunking ([transcript.py](src/notetaker/worker/pipeline/transcript.py#L43))
+### 10.1 Chunking ([transcript.py](../src/notetaker/worker/pipeline/transcript.py#L43))
 
 1. `merge_windows`: joins caption segments that start within 8 s of the current line's start into one line.
    This keeps the same timestamps while using fewer tokens.
@@ -619,7 +620,7 @@ next pending frame. Publish returns `https://www.notion.so/stub-<job hex>`. The 
 A 20-minute video is normally a single chunk at these settings. Chunking matters for dense speech or smaller
 `LLM_CHUNK_TOKENS`.
 
-### 10.2 Prompts ([prompts.py](src/notetaker/worker/pipeline/prompts.py))
+### 10.2 Prompts ([prompts.py](../src/notetaker/worker/pipeline/prompts.py))
 
 - `SYNTH_SYSTEM`: use only transcript facts; chronological sections, each with heading, `start_sec`/`end_sec`
   and 3–7 bullets under 30 words; visual moments with explicit or implicit visual cues, timed a few seconds
@@ -633,7 +634,7 @@ A 20-minute video is normally a single chunk at these settings. Chunking matters
 - `VERIFY_SYSTEM` / `verify_user`: judge pixels only; decide relevant or not; caption only what is visible; never
   repeat the context sentence.
 
-### 10.3 Output models and schemas ([synthesis.py](src/notetaker/worker/pipeline/synthesis.py))
+### 10.3 Output models and schemas ([synthesis.py](../src/notetaker/worker/pipeline/synthesis.py))
 
 | Model | Fields and validation |
 |---|---|
@@ -648,7 +649,7 @@ schema works across providers.
 
 ### 10.4 Post-processing
 
-- **`repair_times(res, lo, hi)`** ([L119](src/notetaker/worker/pipeline/synthesis.py#L119)): if the largest time
+- **`repair_times(res, lo, hi)`** ([L119](../src/notetaker/worker/pipeline/synthesis.py#L119)): if the largest time
   overshoots `hi` by more than `max(30 s, 20 % of hi)`, **and** every value reads as MMSS digits
   (`n % 100 < 60`), **and** the converted maximum fits within `hi + 5`, then convert every value (710 → 7:10 →
   430 s). Then clamp section times into `[lo, hi]` with `start ≤ end`. Visual moments are not clamped; the caller
@@ -664,7 +665,7 @@ schema works across providers.
 
 ## 11. LLM layer
 
-### 11.1 Providers ([providers.py](src/notetaker/worker/llm/providers.py))
+### 11.1 Providers ([providers.py](../src/notetaker/worker/llm/providers.py))
 
 All providers implement `generate_json(system, user, schema, images, max_output_tokens, model) → (text, Usage)`
 and map HTTP errors into the error taxonomy.
@@ -679,9 +680,9 @@ and map HTTP errors into the error taxonomy.
 Timeouts and connection errors are mapped by `clients/http.send` to `LLM_TIMEOUT` / `LLM_UNREACHABLE`
 (`TransientError`).
 
-### 11.2 Service ([service.py](src/notetaker/worker/llm/service.py))
+### 11.2 Service ([service.py](../src/notetaker/worker/llm/service.py))
 
-[`LLMService._call`](src/notetaker/worker/llm/service.py#L69) wraps every call:
+[`LLMService._call`](../src/notetaker/worker/llm/service.py#L69) wraps every call:
 
 1. **Token estimate** = system + user (chars/4) + 260 per image + `LLM_MAX_OUTPUT_TOKENS`. It is reserved in the
    token window and reconciled to the actual usage afterwards.
@@ -691,7 +692,7 @@ Timeouts and connection errors are mapped by `clients/http.send` to `LLM_TIMEOUT
 3. **Quick in-place retries** (`_with_quick_retries`): an intermittent Gemini 503 (`LLM_UNAVAILABLE`) is retried
    up to `LLM_OVERLOAD_RETRIES` (3) times, 3 s, 6 s and 9 s apart, before anything else happens. Timeouts are
    not retried in place.
-4. **Fallback** ([`_should_fall_back`](src/notetaker/worker/llm/service.py#L121)): only when a fallback is
+4. **Fallback** ([`_should_fall_back`](../src/notetaker/worker/llm/service.py#L121)): only when a fallback is
    configured, and only for `LLM_DAILY_QUOTA` or for `LLM_UNAVAILABLE`/`LLM_TIMEOUT`/`LLM_UNREACHABLE`/`LLM_EMPTY`.
    **Never for a per-minute 429** (pacing those is the limiter's job) and never for auth or request errors (the
    fallback would fail the same way). After a daily-quota stop the fallback call bypasses the limiter, because the
@@ -712,7 +713,7 @@ The public methods are `synthesize(chunk, total, title, chapters, prev_heading)`
 
 ## 12. Notion integration
 
-### 12.1 Client ([clients/notion.py](src/notetaker/worker/clients/notion.py))
+### 12.1 Client ([clients/notion.py](../src/notetaker/worker/clients/notion.py))
 
 - An `httpx.AsyncClient` with `Authorization: Bearer <user token>` and `Notion-Version: NOTION_VERSION`
   (`2022-06-28`), 30 s timeout. Tests inject an in-memory transport.
@@ -733,7 +734,7 @@ The public methods are `synthesize(chunk, total, title, chapters, prev_heading)`
   `append_children` (100 blocks per PATCH), and `upload_image` (`POST /file_uploads` in `single_part` mode, then
   `POST /file_uploads/{id}/send` multipart; returns the upload id).
 
-### 12.2 Page layout ([notion_blocks.py](src/notetaker/worker/pipeline/notion_blocks.py#L59))
+### 12.2 Page layout ([notion_blocks.py](../src/notetaker/worker/pipeline/notion_blocks.py#L59))
 
 1. **Callout** (🎬, gray): "Source: <title linked to the video> · Duration mm:ss · Generated dd Mon yyyy ·
    Job [abc123]", plus "· auto-generated captions" when the transcript wasn't a manual track.
@@ -772,7 +773,7 @@ Each image is a `file_upload` image block. Its caption is a bold `mm:ss` timesta
 
 `healthz` is `degraded` when every dependency is fine but no worker heartbeat is present.
 
-### 13.2 `POST /jobs` in detail ([`_create_job`](src/notetaker/gateway/routes_jobs.py#L64))
+### 13.2 `POST /jobs` in detail ([`_create_job`](../src/notetaker/gateway/routes_jobs.py#L64))
 
 Request body (`CreateJobRequest`, unknown fields ignored):
 
@@ -832,20 +833,20 @@ Manifest V3, plain ES modules, **no build step**. Load the `extension/` folder u
 - The pinned `key` → a fixed id `cfaokfnedgejbfoelphincfdjinidhpb` → a fixed OAuth redirect
   `https://cfaokfnedgejbfoelphincfdjinidhpb.chromiumapp.org/notion` that can be registered once with Notion.
 
-### 14.2 Content script ([content/youtube.js](extension/content/youtube.js))
+### 14.2 Content script ([content/youtube.js](../extension/content/youtube.js))
 
-- [`ensureButton`](extension/content/youtube.js#L72) injects a `ytp-button` with an inline SVG note icon into
+- [`ensureButton`](../extension/content/youtube.js#L72) injects a `ytp-button` with an inline SVG note icon into
   `#movie_player .ytp-right-controls`, right before the settings button's parent, which supports both the old
   and new YouTube toolbar layouts. It removes the button on non-watch pages and never duplicates it.
 - **Navigating between videos:** YouTube is a single-page app, so the script re-runs on `yt-navigate-finish`,
   `yt-page-data-updated`, `popstate`, and a `MutationObserver` on the whole document, debounced through
   `requestAnimationFrame`. The video id is read **at click time** from `location`, never cached.
-- [`onClick`](extension/content/youtube.js#L34): a 5 s double-click guard per video; reads `video.duration`
+- [`onClick`](../extension/content/youtube.js#L34): a 5 s double-click guard per video; reads `video.duration`
   unless an ad is showing; rejects videos over 20 minutes **before submitting** (with a toast); cleans the page
   title; sends `SUBMIT_JOB` to the background worker; shows a success or error toast inside the player. If the
   extension context is gone (the extension was reloaded), it asks the user to reload the page.
 
-### 14.3 Background service worker ([background.js](extension/background.js))
+### 14.3 Background service worker ([background.js](../extension/background.js))
 
 - **`connectNotion()`**: fetches `/config/public` → `chrome.identity.launchWebAuthFlow` to
   `api.notion.com/v1/oauth/authorize` (`owner=user`, random `state`, checked on return) → sends the code to the
@@ -870,19 +871,19 @@ Manifest V3, plain ES modules, **no build step**. Load the `extension/` folder u
 
 ### 14.4 Popup, options and libraries
 
-- **Popup** ([popup.js](extension/popup/popup.js)): one card per job, with the YouTube thumbnail, title,
+- **Popup** ([popup.js](../extension/popup/popup.js)): one card per job, with the YouTube thumbnail, title,
   duration, a 6-step stepper (Queued → Transcribing → Summarizing → Extracting Frames → Publishing → Done; the
   failed step is shown in red, using `error.stage`), a progress bar, a status line, a live "⏳ The AI service is
   busy, retrying in 7s (attempt 1 of 6)" countdown (re-rendered every second), warning lines, **View in Notion
   ↗**, **Try again**, and **Reconnect Notion** on a 401. Also shows the connection header (workspace →
   destination) and "Clear finished".
-- **Options** ([options.js](extension/options/options.js)): gateway URL (Save & test calls `/healthz` and shows
+- **Options** ([options.js](../extension/options/options.js)): gateway URL (Save & test calls `/healthz` and shows
   the worker count and mode; requests host permission for non-localhost hosts), Connect/Disconnect Notion, paste
   a token, pick the destination page from the pages shared with the integration, and the dev "force these frame
   timestamps to fail" field.
-- **[lib/status.js](extension/lib/status.js)**: maps every status, error code, retry state and frame warning to
+- **[lib/status.js](../extension/lib/status.js)**: maps every status, error code, retry state and frame warning to
   plain English, so the UI never shows raw JSON or codes.
-- **[lib/store.js](extension/lib/store.js)**: `settings`, `auth` and `jobs` in `chrome.storage.local` (never
+- **[lib/store.js](../extension/lib/store.js)**: `settings`, `auth` and `jobs` in `chrome.storage.local` (never
   `sync`), keeping at most 20 jobs. The gateway URL is normalised (no trailing slash).
 
 ---
@@ -905,7 +906,7 @@ Manifest V3, plain ES modules, **no build step**. Load the `extension/` folder u
 
 ## 16. Fault injection (demo only)
 
-[faults.py](src/notetaker/common/faults.py). State lives in the Redis hash `faults`, so one `POST /admin/faults`
+[faults.py](../src/notetaker/common/faults.py). State lives in the Redis hash `faults`, so one `POST /admin/faults`
 affects every worker at once.
 
 | Fault | Type | Fires at |
@@ -918,7 +919,7 @@ affects every worker at once.
 Counters use `HINCRBY -1`: they fire while the result is ≥ 0, then reset to 0. Per-job debug options (with
 faults enabled): `fail_frames: [seconds…]`, `unavailable: true`, and `duration_sec` (stub only).
 
-**[scripts/demo.py](scripts/demo.py)** (standard library only; reads `ADMIN_TOKEN` from `.env`). See
+**[scripts/demo.py](../scripts/demo.py)** (standard library only; reads `ADMIN_TOKEN` from `.env`). See
 [DEMO.md](DEMO.md) for how these commands are used in each grader scenario:
 
 | Command | Does |
@@ -957,7 +958,7 @@ faults enabled): `fail_frames: [seconds…]`, `unavailable: true`, and `duration
 
 ### 17.2 Scraping and dashboard
 
-[observability/prometheus.yml](observability/prometheus.yml) (5 s interval) scrapes `gateway:8080/metrics`,
+[observability/prometheus.yml](../observability/prometheus.yml) (5 s interval) scrapes `gateway:8080/metrics`,
 **every worker replica through compose DNS service discovery** (`dns_sd_configs` A records for `worker`, port
 9100), and RabbitMQ's `/metrics/detailed` on `:15692` (queue coarse metrics and consumer counts).
 
@@ -979,7 +980,7 @@ is at `:15672`.
 ## 18. Configuration reference
 
 Every field of `Settings` can be set as an upper-case environment variable or in `.env`. Defaults are from
-[config.py](src/notetaker/common/config.py); [.env.example](.env.example) documents the recommended values.
+[config.py](../src/notetaker/common/config.py); [.env.example](../.env.example) documents the recommended values.
 
 | Group | Variables (default) |
 |---|---|
@@ -1004,7 +1005,7 @@ rest. An unknown stage name raises at startup.
 
 ### 19.1 Images
 
-| | Gateway ([Dockerfile](services/gateway/Dockerfile)) | Worker ([Dockerfile](services/worker/Dockerfile)) |
+| | Gateway ([Dockerfile](../services/gateway/Dockerfile)) | Worker ([Dockerfile](../services/worker/Dockerfile)) |
 |---|---|---|
 | Base | `python:3.12-slim` | `python:3.12-slim` |
 | System packages | `curl` (healthcheck), `tini` | `ffmpeg`, `tini` |
@@ -1017,7 +1018,7 @@ Every Python dependency ships prebuilt wheels for linux/amd64 and linux/arm64, s
 on Intel and Apple Silicon Macs as well as Windows and Linux. Windows/x86 has been verified; a first run on a real
 Mac is still open (OVERVIEW.md §7).
 
-### 19.2 Compose ([docker-compose.yml](docker-compose.yml), project `video-notes`)
+### 19.2 Compose ([docker-compose.yml](../docker-compose.yml), project `video-notes`)
 
 - A shared `x-app` anchor for the gateway and workers: `env_file: .env`, `AUTO_CREATE_SCHEMA=false`,
   `restart: unless-stopped`, and `depends_on` healthy Postgres, RabbitMQ and Redis **and** a successfully
@@ -1040,20 +1041,20 @@ exist for debugging and can be changed if they clash with local services.
 Python tests use pytest + pytest-asyncio (`asyncio_mode=auto`) and need no external services: SQLite via
 aiosqlite, **fakeredis with Lua** (so the real rate-limiter scripts run), an in-memory `FakeBroker` (with
 `release_retries()` to simulate TTL expiry), and fakes for YouTube, ffmpeg (seeded noise JPEGs that pass
-`validate_jpeg`) and an in-memory Notion API mounted as an httpx transport ([tests/helpers.py](tests/helpers.py),
-[tests/fakes.py](tests/fakes.py), [tests/conftest.py](tests/conftest.py)). The extension tests use Node's
+`validate_jpeg`) and an in-memory Notion API mounted as an httpx transport ([tests/helpers.py](../tests/helpers.py),
+[tests/fakes.py](../tests/fakes.py), [tests/conftest.py](../tests/conftest.py)). The extension tests use Node's
 built-in runner.
 
 | Suite | Test functions | Covers |
 |---|---|---|
-| [unit/test_basics.py](tests/unit/test_basics.py) | 15 | URL parsing (valid and invalid, parametrised), Notion id normalisation, allowed and illegal transitions, stage helpers, `pick_delay` (tiers, Retry-After, demo profile), `WORKER_STAGES`, the token cipher, fault validation and counters |
-| [unit/test_pipeline.py](tests/unit/test_pipeline.py) | 16 | `mmss`, chunking (single chunk, coverage, order, overlap), merge order and split sections, moment selection, block builder (every image captioned, long text split, frames in the right section), json3 parsing and cleaning, yt-dlp error classification, JPEG validation, Gemini schema conversion, mock output validity, plain-seconds lines, MM:SS repair (and not over-repairing), the verify prompt not leaking the expected caption |
-| [unit/test_llm_service.py](tests/unit/test_llm_service.py) | 15 | Fallback on overload, timeout or empty answer; in-place 503 retries; no in-place retry for timeouts; daily-quota fallback; **no fallback on per-minute 429** or request errors; overload reported as busy (with and without a fallback); one JSON repair then fail; Gemini empty answer, thinking level, thought parts, 503 mapping |
-| [unit/test_ratelimit.py](tests/unit/test_ratelimit.py) | 8 | Window grants up to the limit then self-throttles; brief waits; **many concurrent workers never exceed the window**; token window + reconcile; daily quota; daily quota is per API key (a new key gets a fresh count, the old count is kept, no key text in Redis); semaphore; unknown API unlimited |
-| [contract/test_api.py](tests/contract/test_api.py) | 17 | 202 + Location + enqueue, validation errors, exactly 20:00 allowed, malformed body, Idempotency-Key dedupe, broker down → 503 + FAILED, status shape and read-only, 404s, results 409 → 200, healthz 200/503, uniform error shape, admin auth, faults round trip, DLQ list and replay |
-| [integration/test_runner.py](tests/integration/test_runner.py) | 11 | Happy path through every status, 429 retried not failed, rate-limit budget → DLQ, unavailable video → retries → DLQ, too long → FAILED without retry, partial and total frame failure, **redelivery resumes and duplicates are dropped**, transient recovery, crash-loop DLQ event, bad message dropped |
-| [integration/test_real_pipeline.py](tests/integration/test_real_pipeline.py) | 7 | The real stages against fakes: one captioned page published; too long rejected before any LLM or frame work; partial frame failure → warnings; **publish retry rebuilds the same page with no duplicates**; **a crash inside the page-create window adopts the existing page**; LLM 429 retries then completes; Notion 401 fails clearly |
-| [extension/status.test.mjs](tests/extension/status.test.mjs) | 7 | Stepper labels, step index, human-readable errors, rate-limit waiting text, frame-warning summary, `mmss`, dead-letter text |
+| [unit/test_basics.py](../tests/unit/test_basics.py) | 15 | URL parsing (valid and invalid, parametrised), Notion id normalisation, allowed and illegal transitions, stage helpers, `pick_delay` (tiers, Retry-After, demo profile), `WORKER_STAGES`, the token cipher, fault validation and counters |
+| [unit/test_pipeline.py](../tests/unit/test_pipeline.py) | 16 | `mmss`, chunking (single chunk, coverage, order, overlap), merge order and split sections, moment selection, block builder (every image captioned, long text split, frames in the right section), json3 parsing and cleaning, yt-dlp error classification, JPEG validation, Gemini schema conversion, mock output validity, plain-seconds lines, MM:SS repair (and not over-repairing), the verify prompt not leaking the expected caption |
+| [unit/test_llm_service.py](../tests/unit/test_llm_service.py) | 15 | Fallback on overload, timeout or empty answer; in-place 503 retries; no in-place retry for timeouts; daily-quota fallback; **no fallback on per-minute 429** or request errors; overload reported as busy (with and without a fallback); one JSON repair then fail; Gemini empty answer, thinking level, thought parts, 503 mapping |
+| [unit/test_ratelimit.py](../tests/unit/test_ratelimit.py) | 8 | Window grants up to the limit then self-throttles; brief waits; **many concurrent workers never exceed the window**; token window + reconcile; daily quota; daily quota is per API key (a new key gets a fresh count, the old count is kept, no key text in Redis); semaphore; unknown API unlimited |
+| [contract/test_api.py](../tests/contract/test_api.py) | 17 | 202 + Location + enqueue, validation errors, exactly 20:00 allowed, malformed body, Idempotency-Key dedupe, broker down → 503 + FAILED, status shape and read-only, 404s, results 409 → 200, healthz 200/503, uniform error shape, admin auth, faults round trip, DLQ list and replay |
+| [integration/test_runner.py](../tests/integration/test_runner.py) | 11 | Happy path through every status, 429 retried not failed, rate-limit budget → DLQ, unavailable video → retries → DLQ, too long → FAILED without retry, partial and total frame failure, **redelivery resumes and duplicates are dropped**, transient recovery, crash-loop DLQ event, bad message dropped |
+| [integration/test_real_pipeline.py](../tests/integration/test_real_pipeline.py) | 7 | The real stages against fakes: one captioned page published; too long rejected before any LLM or frame work; partial frame failure → warnings; **publish retry rebuilds the same page with no duplicates**; **a crash inside the page-create window adopts the existing page**; LLM 429 retries then completes; Notion 401 fails clearly |
+| [extension/status.test.mjs](../tests/extension/status.test.mjs) | 7 | Stepper labels, step index, human-readable errors, rate-limit waiting text, frame-warning summary, `mmss`, dead-letter text |
 
 That is 89 Python test functions, more once the parametrised ones are expanded (OVERVIEW.md's figure of 109
 cases predates the per-key daily quota test), plus 7 extension tests. Run them with:

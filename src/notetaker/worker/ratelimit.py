@@ -1,4 +1,4 @@
-"""Global rate limiting shared by ALL workers (PLAN.md §9), backed by Redis.
+"""Global rate limiting shared by ALL workers (docs/PLAN.md §9), backed by Redis.
 
 Three mechanisms, all atomic (Lua) so any number of workers can share them:
   * Sliding-window limiter: at most N units in ANY window of W ms (units = requests or tokens).

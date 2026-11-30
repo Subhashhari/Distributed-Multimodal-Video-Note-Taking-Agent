@@ -1,6 +1,6 @@
 """Processes one stage message: claim → run → persist → publish next → (caller acks).
 
-Ack protocol (PLAN.md §6.4). The caller acks ONLY after process() returns, which means:
+Ack protocol (docs/PLAN.md §6.4). The caller acks ONLY after process() returns, which means:
   * the stage's outputs are committed to Postgres, and
   * the next message (next stage / retry / dead-letter) is confirmed by the broker.
 If the worker dies anywhere before that, the message is unacked and RabbitMQ redelivers it.

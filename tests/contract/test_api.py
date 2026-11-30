@@ -184,3 +184,27 @@ def test_admin_dlq_list_and_replay(client):
     r = client.post(f"/admin/dlq/{job_id}/replay", json={"notion_token": NOTION_TOKEN}, headers=ADMIN)
     assert r.status_code == 202 and r.json()["replayed_from_stage"] == "transcribe"
     assert client.get(f"/jobs/{job_id}").json()["status"] == "QUEUED"
+
+
+# ------------------------------------------------------ dependency outages → 503, not 500
+@pytest.mark.parametrize("exc", [OSError(-2, "Name or service not known"), ConnectionRefusedError(), TimeoutError()])
+def test_status_returns_503_while_database_is_down(client, monkeypatch, exc):
+    job_id = submit(client).json()["job_id"]
+
+    async def down(*_a, **_k):
+        raise exc
+
+    monkeypatch.setattr(repo, "get_job", down)
+    with TestClient(client.app, raise_server_exceptions=False) as c:
+        assert_error(c.get(f"/jobs/{job_id}"), 503, "SERVICE_UNAVAILABLE")
+
+
+def test_real_bugs_still_return_500(client, monkeypatch):
+    job_id = submit(client).json()["job_id"]
+
+    async def bug(*_a, **_k):
+        raise KeyError("oops")
+
+    monkeypatch.setattr(repo, "get_job", bug)
+    with TestClient(client.app, raise_server_exceptions=False) as c:
+        assert_error(c.get(f"/jobs/{job_id}"), 500, "INTERNAL_ERROR")

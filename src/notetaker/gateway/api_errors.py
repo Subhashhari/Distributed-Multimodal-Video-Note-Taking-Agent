@@ -50,6 +50,31 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception):
+        if _is_outage(exc):
+            # Postgres/Redis restarting or unreachable: a temporary condition, not a bug. 503 tells clients
+            # (the extension keeps the job's last status and polls again) that retrying is right.
+            log.warning("dependency_unavailable", error=str(exc)[:200])
+            return JSONResponse(error_body("SERVICE_UNAVAILABLE",
+                                           "The server's database is temporarily unavailable. Retrying…"),
+                                status_code=503)
         log.exception("unhandled_error", error=str(exc))
         return JSONResponse(error_body("INTERNAL_ERROR", "Something went wrong on the server."),
                             status_code=500)
+
+
+def _is_outage(exc: BaseException) -> bool:
+    """True for connection-level failures to Postgres/Redis (possibly wrapped by SQLAlchemy)."""
+    from redis.exceptions import ConnectionError as RedisConnectionError
+    from redis.exceptions import TimeoutError as RedisTimeoutError
+    from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+
+    seen: set[int] = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, (OSError, TimeoutError, RedisConnectionError, RedisTimeoutError,
+                            OperationalError, InterfaceError)):
+            return True
+        if isinstance(exc, DBAPIError) and exc.connection_invalidated:
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False

@@ -1,6 +1,6 @@
 """All job-state reads/writes. Every state change goes through here.
 
-Correctness rules (see PLAN.md §5, §11):
+Correctness rules (see docs/PLAN.md §5, §11):
   * Transitions are checked against the state machine under a row lock (SELECT ... FOR UPDATE).
   * Terminal jobs are immutable (except an explicit admin replay).
   * Progress is monotonic.

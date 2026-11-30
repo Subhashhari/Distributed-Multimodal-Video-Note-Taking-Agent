@@ -124,7 +124,7 @@ class RateLimiter:
         return 0 if int(granted) == 1 else int(wait)
 
     async def _daily_ok(self, api: str, limit: int) -> bool:
-        key = f"rl:{api}:day:{datetime.now(UTC):%Y%m%d}"
+        key = self.settings.daily_counter_key(api, f"{datetime.now(UTC):%Y%m%d}")
         used = await self.redis.incr(key)
         if used == 1:
             await self.redis.expire(key, 48 * 3600)
@@ -137,7 +137,7 @@ class RateLimiter:
         lim = self.limits[api].daily
         if not lim:
             return None
-        used = int(await self.redis.get(f"rl:{api}:day:{datetime.now(UTC):%Y%m%d}") or 0)
+        used = int(await self.redis.get(self.settings.daily_counter_key(api, f"{datetime.now(UTC):%Y%m%d}")) or 0)
         return max(lim - used, 0)
 
     async def acquire(self, api: str, *, tokens: int = 0) -> Permit:

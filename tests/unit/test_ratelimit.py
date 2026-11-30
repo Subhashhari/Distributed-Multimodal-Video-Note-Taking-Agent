@@ -66,6 +66,21 @@ async def test_daily_quota(redis, settings):
     assert exc.value.code == "LLM_DAILY_QUOTA" and not exc.value.self_throttled
 
 
+async def test_daily_quota_is_per_api_key(redis, settings):
+    """Swapping LLM_API_KEY gives a fresh daily count; the old key's usage is kept, and no key is stored."""
+    old = settings.model_copy(update={"llm_api_key": "key-one"})
+    new = settings.model_copy(update={"llm_api_key": "key-two"})
+    rl_old = limiter(redis, old, daily=1)
+    await rl_old.acquire("llm")
+    assert await rl_old.daily_remaining("llm") == 0
+    rl_new = limiter(redis, new, daily=1)
+    assert await rl_new.daily_remaining("llm") == 1
+    await rl_new.acquire("llm")
+    assert await limiter(redis, old, daily=1).daily_remaining("llm") == 0
+    keys = [k.decode() if isinstance(k, bytes) else k async for k in redis.scan_iter(match="rl:llm:day:*")]
+    assert len(keys) == 2 and not any("key-" in k for k in keys)
+
+
 async def test_concurrency_semaphore(redis, settings):
     settings.limiter_max_wait_sec = 0.3
     rl = limiter(redis, settings, concurrency=1)

@@ -56,7 +56,7 @@ async def healthz(request: Request):
     quota = None
     if s.llm_rpd and rd == "ok":
         try:
-            used = int(await st.redis.get(f"rl:llm:day:{datetime.now(UTC):%Y%m%d}") or 0)
+            used = int(await st.redis.get(s.daily_counter_key("llm", f"{datetime.now(UTC):%Y%m%d}")) or 0)
             quota = {"limit_per_day": s.llm_rpd, "remaining_today": max(s.llm_rpd - used, 0)}
         except Exception:
             quota = None

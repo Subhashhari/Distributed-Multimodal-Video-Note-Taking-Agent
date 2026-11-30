@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from functools import lru_cache
 from typing import Literal
 
@@ -122,6 +123,18 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.cors_allowed_origins.split(",") if o.strip()]
+
+    def daily_counter_key(self, api: str, day: str) -> str:
+        """Redis key for an API's requests-per-day counter on `day` (YYYYMMDD).
+
+        Free-tier daily quotas belong to the API key, so the LLM counter is scoped by a short one-way
+        fingerprint of provider + key: switching LLM_API_KEY starts a fresh count instead of inheriting
+        the old key's usage. The key itself never reaches Redis.
+        """
+        if api != "llm":
+            return f"rl:{api}:day:{day}"
+        fp = hashlib.sha256(f"{self.llm_provider}:{self.llm_api_key}".encode()).hexdigest()[:10]
+        return f"rl:llm:day:{fp}:{day}"
 
 
 @lru_cache
